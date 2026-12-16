@@ -41,24 +41,15 @@ else
       echo "LAB_STUDENT_ID=$student_id"
       echo "LAB_PG_PORT=${LAB_PG_PORT:-5432}"
       echo "LAB_ADMIN_PASSWORD=$(random_hex)"
-      echo "LAB_VAULT_ROOT_TOKEN=root-$(random_hex)"
       echo "LAB_READER_PASSWORD=$(random_hex)"
     } >"$STATE"
   )
-fi
-
-if ! grep -q '^LAB_VAULT_ROOT_TOKEN=' "$STATE"; then
-  echo "LAB_VAULT_ROOT_TOKEN=root-$(random_hex)" >>"$STATE"
 fi
 
 port="$(state_value LAB_PG_PORT)"
 if [ -z "$(docker ps -q --filter "name=^${CONTAINER}$" --filter status=running)" ] \
    && ( exec 3<>"/dev/tcp/127.0.0.1/$port" ) 2>/dev/null; then
   die "port $port is in use by another program. Stop it, or run ./down.sh and then LAB_PG_PORT=<free port> ./up.sh $student_id"
-fi
-if [ -z "$(docker ps -q --filter 'name=^lab-vault$' --filter status=running)" ] \
-   && ( exec 3<>"/dev/tcp/127.0.0.1/8200" ) 2>/dev/null; then
-  die "port 8200 is in use by another program. Stop it, then run ./up.sh $student_id again"
 fi
 reader_password="$(state_value LAB_READER_PASSWORD)"
 [ -n "$reader_password" ] || die "saved password is empty. Run ./down.sh, then ./up.sh again"
@@ -73,14 +64,6 @@ for _ in $(seq 1 60); do
 done
 [ "${health:-}" = "healthy" ] || die "Postgres did not become healthy. Run: docker logs $CONTAINER"
 
-echo "Waiting for Vault to be ready..."
-vault_health=""
-for _ in $(seq 1 30); do
-  vault_health="$(docker inspect --format '{{.State.Health.Status}}' lab-vault 2>/dev/null || echo missing)"
-  [ "$vault_health" = "healthy" ] && break
-  sleep 2
-done
-[ "$vault_health" = "healthy" ] || die "Vault did not become healthy. Run: docker logs lab-vault"
 
 rows=""
 for _ in 1 2 3 4 5; do
@@ -93,13 +76,12 @@ done
 
 cat <<EOF
 
-Postgres and Vault are ready.
+Postgres is ready.
 
 Postgres host:port           host.docker.internal:${port}
 Postgres database / user     labdb / lab_reader
 Postgres password            ${reader_password}
 
 Copy these three lines to a text file.
-Vault (dev mode) runs in the container lab-vault.
-Next: ./vault-setup.sh ${student_id}
+Next: ./load-orders.sh small
 EOF

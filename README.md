@@ -89,10 +89,8 @@ chmod +x *.sh initdb/*.sh
 | You see | Pass |
 |---|---|
 | `All checks passed.` | Yes |
-| `Postgres and Vault are ready.` and a block with the **Postgres password** | Yes. Copy the password to a text file |
+| `Postgres is ready.` and a block with the **Postgres password** | Yes. Copy the password to a text file |
 | `daily_orders now has 1000 rows` | Yes |
-
-Ignore the line `Next: ./vault-setup.sh`. A `lab-vault` container also starts. You do not use it.
 
 #### Which user and password
 
@@ -112,12 +110,11 @@ You do not install Postgres yourself. The script does everything.
 
 | What | Detail |
 |---|---|
-| Docker images | `postgres:16` and `hashicorp/vault:1.17`. The first run downloads them. Allow a few minutes |
+| Docker image | `postgres:16`. The first run downloads it. Allow a few minutes |
 | Container `lab-postgres` | Postgres, port 5432, database `labdb` |
 | Two database users | `lab_admin` (full rights, used by the load script) and `lab_reader` (read only, used by Beacon) |
 | Passwords | Random. Saved in `lab/.lab-state` on your laptop. The file is not in git |
 | Sample tables | `customers`, `products`, `orders`. Not used for the anomaly |
-| Container `lab-vault` | For the Vault lab. You do not use it |
 
 `./load-orders.sh small` then makes the table `daily_orders` with 1,000 rows. `./load-orders.sh big` makes it 10,000 rows.
 
@@ -145,7 +142,7 @@ You need the password that `./up.sh` printed in Step 1. If you did not run `./up
 
 Beacon, **Data Sources**, **Secrets** tab, **Create secret**.
 **Name**: `LAB_PG_PASSWORD`. **Value**: the Postgres password from Step 1. Click **Create**.
-Do not use **Register secret**. That one is for a vault.
+Do not use **Register secret**. That one is for an external vault, and this lab has none.
 
 ### 4. Add the data source
 
@@ -264,14 +261,14 @@ In the events table, choose **Confirm Anomaly** or **False Positive**.
 | `seed_baseline.py`: "Row count skipped" | You ran it before. The history stays. Go to Step 7 |
 | `The token was refused` | Make a new access token with an admin account |
 | `verify.py` shows `FAIL` on the anomaly line | Do Steps 7 and 8 in that order. Wait one minute. Run it again |
-| `./up.sh` says port 5432 or 8200 is in use | Another program uses it. Stop it, or run `./down.sh` if it is an old lab container |
+| `./up.sh` says port 5432 is in use | Another program uses it, or an old `lab-postgres` container is still running. Stop it, or run `./down.sh` in the folder where you started it |
 | `docker: command not found` in Ubuntu | Docker Desktop WSL integration is off. Do step 2 of "Windows only" |
 
 ## Clean up
 
 1. **Data Sources**: delete `anomaly-demo-postgres-<id>`.
 2. **Secrets** tab: delete `LAB_PG_PASSWORD`.
-3. In `lab/`: `./down.sh`. It removes the Postgres and Vault containers.
+3. In `lab/`: `./down.sh`. It removes the Postgres container and its data.
 4. Delete your access token (**Settings**, **Access Tokens**) and your text file with the password.
 
 The anomaly history of the table stays in the tenant. It is harmless.

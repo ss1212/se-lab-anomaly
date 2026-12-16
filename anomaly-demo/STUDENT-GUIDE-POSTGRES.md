@@ -73,8 +73,6 @@ No card, or not **Healthy**? Stop. Ask your facilitator. The lab cannot work wit
 | Table `daily_orders` | Inside `labdb`. The script `load-orders.sh` fills it |
 | `seed_baseline.py`, `verify.py` | Your laptop. They talk to your tenant with your access token |
 
-`./up.sh` also starts a second container, `lab-vault`. You do not use it in this lab. Ignore it.
-
 **Do the steps in order. Step 1 comes first.** Nothing works until `./up.sh` has finished. Steps 3 and 4 need the password and the running database from Step 1.
 
 ## Step 1. Start Postgres and load the small table
@@ -97,14 +95,12 @@ Postgres database / user     labdb / lab_reader
 Postgres password            <random>
 ```
 
-The last lines of `./up.sh` say `Next: ./vault-setup.sh`. Ignore that line. It belongs to the Vault lab.
-
 `./load-orders.sh small` prints `daily_orders now has 1000 rows`.
 
 | Check | Pass |
 |---|---|
 | `./preflight.sh` ends with `All checks passed.` | Yes |
-| `./up.sh` prints `Postgres and Vault are ready.` | Yes |
+| `./up.sh` prints `Postgres is ready.` | Yes |
 | `./load-orders.sh small` says `1000 rows` | Yes |
 | `docker ps --filter name=lab` shows `lab-postgres` as `healthy` | Yes |
 
@@ -126,12 +122,11 @@ You do not install Postgres yourself. The script does everything.
 
 | What | Detail |
 |---|---|
-| Docker images | `postgres:16` and `hashicorp/vault:1.17`. The first run downloads them. Allow a few minutes |
+| Docker image | `postgres:16`. The first run downloads it. Allow a few minutes |
 | Container `lab-postgres` | Postgres, port 5432, database `labdb` |
 | Two database users | `lab_admin` (full rights, used by the load script) and `lab_reader` (read only, used by Beacon) |
 | Passwords | Random. Saved in `lab/.lab-state` on your laptop. The file is not in git |
 | Sample tables | `customers`, `products`, `orders`. Not used for the anomaly |
-| Container `lab-vault` | For the Vault lab. You do not use it |
 
 `./load-orders.sh small` then makes the table `daily_orders` with 1,000 rows. `./load-orders.sh big` makes it 10,000 rows.
 
@@ -167,7 +162,7 @@ Beacon does not accept a plain password in a recipe. You save it once and use it
 3. **Value**: the Postgres password from Step 1.
 4. Click **Create**.
 
-Do not use **Register secret**. That one is for a vault, and this lab has none.
+Do not use **Register secret**. That one is for an external vault, and this lab has none.
 
 ## Step 4. Add the data source
 
@@ -312,7 +307,7 @@ In the events table, choose **Confirm Anomaly** or **False Positive**.
 | `verify.py` shows `FAIL  anomaly is open` | Do Steps 7 and 8, in that order. Wait one minute. Run `verify.py` again |
 | No anomaly after Step 8 | Run `verify.py`. Refresh the Quality tab. Check Step 7 said `10000 rows` before you ran the source |
 | Chart shows nothing red | The mark is faint. Look at the events table |
-| `./up.sh` says port 5432 or 8200 is in use | Another program uses it. Stop it, or run `./down.sh` first if it is an old lab container |
+| `./up.sh` says port 5432 is in use | Another program uses it, or an old `lab-postgres` container is still running. Stop it, or run `./down.sh` in the folder where you started it |
 | `./up.sh`: "this folder is set up for '...'" | You used a different student id before. Run `./down.sh`, then `./up.sh <id>` |
 | `docker: command not found` in Ubuntu | Docker Desktop WSL integration is off. Do step 2 of "Windows only" at the top |
 
@@ -320,7 +315,7 @@ In the events table, choose **Confirm Anomaly** or **False Positive**.
 
 1. Beacon, **Data Sources**: delete `anomaly-demo-postgres-<id>`.
 2. **Secrets** tab: delete `LAB_PG_PASSWORD`.
-3. In `lab/`: `./down.sh`. This removes the Postgres and Vault containers.
+3. In `lab/`: `./down.sh`. This removes the Postgres container and its data.
 4. Delete the access token (Settings, Access Tokens) and your text file with the password.
 
 The anomaly history of `labdb.public.daily_orders` stays in the tenant. It is harmless.

@@ -5,7 +5,6 @@ cd "$(dirname "$0")" || exit 1
 MIN_DISK_KB=$((10 * 1024 * 1024))
 MIN_MEM_BYTES=$((4 * 1024 * 1024 * 1024))
 PG_PORT="${LAB_PG_PORT:-5432}"
-VAULT_PORT=8200
 failures=0
 
 pass() { printf 'PASS  %s\n' "$1"; }
@@ -79,16 +78,6 @@ else
   pass "port $PG_PORT is free"
 fi
 
-if port_in_use "$VAULT_PORT"; then
-  if [ -n "$(docker ps -q --filter 'name=^lab-vault$' --filter status=running)" ]; then
-    pass "port $VAULT_PORT is used by your lab-vault container"
-  else
-    fail "port $VAULT_PORT is in use" "stop the program that uses it (for example a Vault you started by hand)"
-  fi
-else
-  pass "port $VAULT_PORT is free"
-fi
-
 if grep -qi microsoft /proc/version 2>/dev/null; then
   pass "running inside WSL"
   case "$PWD" in
@@ -121,7 +110,7 @@ if [ -n "$proxy" ]; then
   info "if your proxy re-signs TLS (for example Zscaler), also add:  --ca-bundle <your corporate root CA file>"
 fi
 
-for image in postgres:16 hashicorp/vault:1.17 alpine:3.20; do
+for image in postgres:16 alpine:3.20; do
   if docker pull -q "$image" >/dev/null 2>&1; then
     pass "docker can pull $image"
   else
