@@ -132,7 +132,17 @@ Skip this part if `wsl -l -v` already shows Ubuntu, version 2, and `docker versi
 2. Install Docker Desktop. **Settings > Resources > WSL integration**: turn on **Ubuntu**. **Apply & restart**.
 3. In Ubuntu: `docker version` must print a Client and a Server section.
 4. Put this lab in your Ubuntu home folder (`~`). Do not use `/mnt/c/...`. It is slow and breaks file permissions.
-   Your Windows downloads are under `/mnt/c/Users/<your Windows name>/Downloads`. Copy the zip to `~` first.
+   `/mnt/c/...` is your Windows drive. A folder you cloned or unzipped with Windows tools is there. Copy it over:
+
+   ```bash
+   cp -r /mnt/c/Users/<your Windows name>/<path to the repo folder> ~/
+   cd ~/<repo folder>/lab
+   chmod +x *.sh initdb/*.sh
+   sed -i 's/\r$//' *.sh initdb/*.sh
+   ```
+
+   Or clone it fresh inside Ubuntu: `cd ~ && git clone <repo url>`. The repo is private, so git asks for your GitHub user name and a personal access token as the password.
+   Check where you are: `pwd` must start with `/home/`, not `/mnt/`.
 
 ### Check your executor
 
@@ -337,6 +347,7 @@ In the events table, choose **Confirm Anomaly** or **False Positive**.
 | `The token was refused` | Make a new access token with an admin account |
 | `verify.py` shows `FAIL` on the anomaly line | Do Steps 7 and 8 in that order. Wait one minute. Run it again |
 | `./up.sh` says port 5432 is in use | Another program uses it, or an old `lab-postgres` container is still running. Stop it, or run `./down.sh` in the folder where you started it |
+| `FAIL  this folder is on the Windows drive (/mnt/c/...)` | The repo is on your Windows drive. Windows tools put it there | Copy it into your Ubuntu home. Run the command that `preflight.sh` prints, or do step 4 of "Windows only". Then run `./preflight.sh` again |
 | `docker: command not found` in Ubuntu | Docker Desktop WSL integration is off. Do step 2 of "Windows only" |
 
 ## Clean up
