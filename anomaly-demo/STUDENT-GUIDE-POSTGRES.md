@@ -1,0 +1,249 @@
+# Lab: Catch a 10x bigger table with anomaly detection (Postgres)
+
+You watch one table in a Postgres database on your laptop. Beacon learns what "normal" looks like.
+Then you load 10 times more rows. Beacon flags it.
+
+```
+ small table                                   big table
+  1,000 rows                                    10,000 rows
+     |                                              |
+  ingest -> baseline -> swap rows -> ingest -> ANOMALY
+```
+
+Profiling reads the row count by itself. You do not count rows. No Java, no Spark.
+
+**Time:** about 45 minutes. Most of it is waiting for the connector to install (Step 2).
+
+**Do the lab once.** Beacon keeps anomaly history and has no reset. To do it again, ask your facilitator for a clean tenant.
+
+## Before you start
+
+| You need | Check |
+|---|---|
+| Tenant URL from your handout, like `https://se1.platform.bmc.com` | |
+| Student id from your handout, like `s07` | |
+| Your remote executor is **Healthy** (done in an earlier lab). Note its agent ID. It is the name on the executor card | Beacon, **Admin**, **Remote Executors** |
+| Docker running on your laptop | `docker ps` works |
+| Python 3 | `python3 --version` |
+| The lab kit folder, with `lab/` and `anomaly-demo/` | |
+| An admin access token. Make it now, and copy it. It shows once | Beacon, **Settings**, **Access Tokens**, **Generate new token** |
+
+**Windows:** run every command in the Ubuntu (WSL) terminal. Keep the kit in your Ubuntu home folder (`~`).
+Set-up steps are in `02b-student-guide-vault-postgres.md`, section "What you need on your laptop".
+
+Keep tokens and passwords private. Do not paste them in chat.
+
+## The pieces
+
+| Piece | Where it runs |
+|---|---|
+| Postgres, container `lab-postgres`, database `labdb` | Your laptop (Docker) |
+| Remote executor | Your laptop (Docker). It reads Postgres and sends results to Beacon |
+| Table `daily_orders` | Inside `labdb`. The script `load-orders.sh` fills it |
+| `seed_baseline.py`, `verify.py` | Your laptop. They talk to your tenant with your access token |
+
+`./up.sh` also starts a second container, `lab-vault`. You do not use it in this lab. Ignore it.
+
+## Step 1. Start Postgres and load the small table
+
+```bash
+cd <kit folder>/lab
+chmod +x *.sh initdb/*.sh
+./preflight.sh <cloud endpoint from your handout>
+./up.sh <id>
+./load-orders.sh small
+```
+
+`preflight.sh` checks Docker, ports and the network. Every line must say `PASS`. If a line says `FAIL`, fix it before you go on. The line `INFO  architecture arm64` is not a failure.
+
+`./up.sh` prints a block like this. Copy the password to a text file. You need it in Step 3.
+
+```
+Postgres host:port           host.docker.internal:5432
+Postgres database / user     labdb / lab_reader
+Postgres password            <random>
+```
+
+The last lines of `./up.sh` say `Next: ./vault-setup.sh`. Ignore that line. It belongs to the Vault lab.
+
+`./load-orders.sh small` prints `daily_orders now has 1000 rows`.
+
+| Check | Pass |
+|---|---|
+| `./preflight.sh` ends with `All checks passed.` | Yes |
+| `./up.sh` prints `Postgres and Vault are ready.` | Yes |
+| `./load-orders.sh small` says `1000 rows` | Yes |
+| `docker ps --filter name=lab` shows `lab-postgres` as `healthy` | Yes |
+
+## Step 2. Install the PostgreSQL connector on your executor
+
+A new executor has no connectors. Skip this step if the **Connectors** table already shows **PostgreSQL** as **Installed**.
+
+1. Beacon, **Admin**, **Remote Executors**. Click your executor card.
+2. Find the **Connectors** table. Click **Deploy Connector**.
+3. **Connector**: choose **PostgreSQL**. **Version**: leave the first one (it ends with **(Latest)**). Click **Deploy**.
+4. Wait until **State** says **Installed**. It says **Installing** first. This takes several minutes. Do not go on while it says Installing.
+
+## Step 3. Save the database password as a secret
+
+Beacon does not accept a plain password in a recipe. You save it once and use its name.
+
+1. Beacon, **Data Sources**, **Secrets** tab, **Create secret**.
+2. **Name**: `LAB_PG_PASSWORD`.
+3. **Value**: the Postgres password from Step 1.
+4. Click **Create**.
+
+Do not use **Register secret**. That one is for a vault, and this lab has none.
+
+## Step 4. Add the data source
+
+1. Beacon, **Data Sources**, **Sources** tab, **Create source**.
+2. **Choose Data Source**: click **Postgres**.
+3. **Configure Connection**: click **YAML**. Select everything in the box and delete it. Paste this recipe:
+
+```yaml
+source:
+  type: postgres
+  config:
+    host_port: "host.docker.internal:5432"
+    database: labdb
+    username: lab_reader
+    password: "${LAB_PG_PASSWORD}"
+    include_tables: true
+    include_views: false
+    schema_pattern:
+      allow:
+        - "^public$"
+    table_pattern:
+      allow:
+        - "labdb.public.daily_orders"
+    profiling:
+      enabled: true
+      profile_table_level_only: true
+    profile_pattern:
+      allow:
+        - "labdb.public.daily_orders"
+```
+
+4. Check the spaces. Wrong spaces are the most common mistake.
+
+   | Line | Spaces before it |
+   |---|---|
+   | `source:` | 0 |
+   | `type: postgres`, `config:` | 2 |
+   | `host_port`, `database`, `username`, `password`, `include_tables`, `include_views`, `schema_pattern`, `table_pattern`, `profiling`, `profile_pattern` | 4 |
+   | `allow:`, `enabled: true`, `profile_table_level_only: true` | 6 |
+   | `- "^public$"` and the other list lines | 8 |
+
+   A list line starts with `-` and one space.
+5. Keep `profiling` with `enabled: true`. This is what makes Beacon read the row count. Click **Next**.
+6. **Sync Schedule**: turn **Run on a schedule** off. Click **Next**.
+7. **Finish up**:
+   - **Name**: `anomaly-demo-postgres-<id>`.
+   - Open **Advanced**. Set **Executor ID** to your agent ID. It is the name on your executor card (the `--agent-id` you gave `run.sh`).
+   - Do not leave **Executor ID** empty or on `default`. `default` runs on BMC's side, and BMC cannot see your laptop.
+8. Click **Save & Run**.
+
+## Step 5. First ingestion
+
+1. **Data Sources**, **Run History** tab. Open your run.
+2. Wait for **Succeeded**. It takes 1 to 3 minutes. The status says **Running** first.
+
+| You see | Pass |
+|---|---|
+| **Succeeded** | Yes |
+| The log's source report has `entities_profiled: 1` | Yes. Profiling ran on one table |
+| The log has `profiling_skipped_table_profile_pattern` for other tables | Normal. The recipe profiles only `daily_orders` |
+
+Then find the table: Beacon, **Catalog**, search `daily_orders`. Its full name is `labdb.public.daily_orders`.
+It can take a minute to show up. Do Step 6 only after you can see it.
+
+## Step 6. Load the baseline
+
+The first ingestion gave Beacon one reading: 1,000 rows today. Beacon needs at least 7 days to learn.
+This script adds 30 days of fake history around 1,000 rows. It cannot be undone. Run it once.
+
+```bash
+cd <kit folder>/anomaly-demo
+export ANOMALY_TOKEN='<your access token>'
+python3 seed_baseline.py --tenant-url https://<tenant>.platform.bmc.com \
+  --rows 1000 --no-freshness \
+  --urn 'urn:li:dataset:(urn:li:dataPlatform:postgres,labdb.public.daily_orders,PROD)'
+```
+
+Type `yes` when it asks. Then you see:
+
+| You see | Pass |
+|---|---|
+| `ROW_COUNT status=MATURE` and a band of about 900 to 1,100 | Yes |
+| `SIZE ... LEARNING` | Normal. This lab does not use it |
+
+## Step 7. Load the big table
+
+```bash
+cd <kit folder>/lab
+./load-orders.sh big
+```
+
+You see `daily_orders now has 10000 rows`. That is 10 times more.
+Beacon does not know yet. It only learns when the data source runs again.
+
+## Step 8. Second ingestion
+
+1. **Data Sources**, **Sources** tab. Find `anomaly-demo-postgres-<id>`. Click **Run**.
+2. Open **Run History**. Wait for **Succeeded**.
+3. Wait one more minute. Beacon scores the new row count after the run ends.
+
+## Step 9. See the anomaly
+
+1. Open the table in the **Catalog**. Click **Quality**, then **Anomaly Detection**.
+2. The events table has a new **OPEN** row. Expected about 900 to 1,100. Actual 10,000. It is far above the band.
+3. On the row count chart, today sits far above the band.
+
+Or run the check. You want four `PASS` lines:
+
+```bash
+cd <kit folder>/anomaly-demo
+python3 verify.py --tenant-url https://<tenant>.platform.bmc.com --dataset labdb.public.daily_orders
+```
+
+```
+PASS  row count is profiled
+PASS  baseline is loaded (7+ days)
+PASS  anomaly is open
+PASS  an OPEN event was recorded
+```
+
+## Step 10. Judge it
+
+In the events table, choose **Confirm Anomaly** or **False Positive**.
+
+## If something goes wrong
+
+| Problem | Fix |
+|---|---|
+| Run fails: `Recipe contains plaintext secrets` | The password is in the recipe as text. Use `password: "${LAB_PG_PASSWORD}"` and make the secret in Step 3 |
+| Run fails: `No version pin for connector 'postgres'` | The connector is not installed on your executor. Do Step 2. Wait for **Installed**. Run again |
+| Run fails: `Invalid recipe` or a validation error | Spaces are wrong. Compare with the table in Step 4. Type the lines by hand if the editor changes them |
+| Run fails to connect to Postgres | Postgres is not up, or the host is wrong. Use `host.docker.internal:5432`. Run `./up.sh <id>` again |
+| Run fails: `password authentication failed` | The secret holds the wrong password. This also happens after `./down.sh` and `./up.sh`, which make a new password. Open **Secrets**, edit `LAB_PG_PASSWORD`, paste the password from `./up.sh` |
+| Run stays queued, or the log shows `pod=beacon-actions`, or **Succeeded** with no table | Executor ID is `default`. Edit the source. In **Advanced**, set **Executor ID** to your agent ID. Run again |
+| `seed_baseline.py` says "Row count skipped" and "Nothing to load" | You ran it before. The history stays. Go to Step 7 |
+| `seed_baseline.py`: `The token was refused` | Make a new access token with an admin account |
+| `verify.py`: "No dataset matches" | Run Step 5 first. Search the Catalog for `daily_orders`. Use the name `labdb.public.daily_orders` |
+| `verify.py` shows `FAIL  baseline is loaded` | Do Step 6 |
+| `verify.py` shows `FAIL  anomaly is open` | Do Steps 7 and 8, in that order. Wait one minute. Run `verify.py` again |
+| No anomaly after Step 8 | Run `verify.py`. Refresh the Quality tab. Check Step 7 said `10000 rows` before you ran the source |
+| Chart shows nothing red | The mark is faint. Look at the events table |
+| `./up.sh` says port 5432 or 8200 is in use | Another program uses it. Stop it, or run `./down.sh` first if it is an old lab container |
+| `./up.sh`: "this folder is set up for '...'" | You used a different student id before. Run `./down.sh`, then `./up.sh <id>` |
+| `docker: command not found` in Ubuntu | Docker Desktop WSL integration is off. See `02b-student-guide-vault-postgres.md`, "What you need on your laptop" |
+
+## Clean up
+
+1. Beacon, **Data Sources**: delete `anomaly-demo-postgres-<id>`.
+2. **Secrets** tab: delete `LAB_PG_PASSWORD`.
+3. In `lab/`: `./down.sh`. This removes the Postgres and Vault containers.
+4. Delete the access token (Settings, Access Tokens) and your text file with the password.
+
+The anomaly history of `labdb.public.daily_orders` stays in the tenant. It is harmless.

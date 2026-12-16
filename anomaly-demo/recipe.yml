@@ -1,0 +1,9 @@
+source:
+  type: s3
+  config:
+    platform: file
+    path_specs:
+      - include: "/app/data/files/na_customer_orders.csv"
+    env: "PROD"
+    profiling:
+      enabled: false
