@@ -27,22 +27,46 @@ The full guide has every screen, every check and a longer troubleshooting table.
 | You need | Check |
 |---|---|
 | Tenant URL and student id from your handout | |
-| A remote executor on your laptop, **Healthy** (from an earlier lab). Its agent ID is the name on its card | Beacon, **Admin**, **Remote Executors** |
-| Docker | `docker ps` works |
-| Python 3 | `python3 --version` |
-| An admin access token | Beacon, **Settings**, **Access Tokens**, **Generate new token**. It shows once |
-| This repo on your laptop | `git clone <repo url>` |
+| An admin account on your tenant | You can open **Admin** in the left menu |
+| A remote executor on your laptop, **Healthy** (from an earlier lab) | See "Check your executor" below |
+| Docker with Compose v2 | `docker version` and `docker compose version` both print a version |
+| Python 3 | `python3 --version` prints 3.x |
+| `curl` and `unzip` | `curl --version` and `unzip -v` print a version |
+| An admin access token | Beacon, **Settings**, **Access Tokens**, **Generate new token**. Make it before Step 6. It shows once |
+| 10 GB free disk and 4 GB memory for Docker | `./preflight.sh` checks this in Step 1 |
+| This lab on your laptop | `git clone <repo url>`. Or **Code**, **Download ZIP**, then unzip. The repo is private. Ask your facilitator for access |
 
 Keep tokens and passwords private. Do not paste them in chat.
 
-### Windows only
+### Install the tools
 
-Run every command in the **Ubuntu (WSL)** terminal. Do not use PowerShell, cmd or Git Bash.
+| Tool | macOS | Windows (inside Ubuntu, see below) | Linux |
+|---|---|---|---|
+| Docker | Install Docker Desktop from docker.com. Start it | Install Docker Desktop on Windows. Turn on WSL integration (below) | Install Docker Engine and the Compose plugin: docs.docker.com/engine/install |
+| Python 3 | Already there, or `brew install python` | `sudo apt update && sudo apt install -y python3` | `sudo apt install -y python3` |
+| curl, unzip | Already there | `sudo apt install -y curl unzip` | `sudo apt install -y curl unzip` |
+
+### Windows only: set up WSL once
+
+Run every command in this lab in the **Ubuntu (WSL)** terminal. Do not use PowerShell, cmd or Git Bash.
+Skip this part if `wsl -l -v` already shows Ubuntu, version 2, and `docker version` works in Ubuntu.
 
 1. PowerShell as administrator: `wsl --install -d Ubuntu`. Restart. Open **Ubuntu** and make a user name and password.
 2. Install Docker Desktop. **Settings > Resources > WSL integration**: turn on **Ubuntu**. **Apply & restart**.
 3. In Ubuntu: `docker version` must print a Client and a Server section.
-4. Clone this repo into your Ubuntu home folder (`~`). Do not use `/mnt/c/...`. It is slow and breaks file permissions.
+4. Put this lab in your Ubuntu home folder (`~`). Do not use `/mnt/c/...`. It is slow and breaks file permissions.
+   Your Windows downloads are under `/mnt/c/Users/<your Windows name>/Downloads`. Copy the zip to `~` first.
+
+### Check your executor
+
+The executor is a small Docker stack on your laptop. It reads your Postgres and sends the results to Beacon.
+You install it in an earlier lab. This lab does not install it.
+
+1. Beacon, **Admin**, **Remote Executors**. Find your executor card.
+2. The card says **Healthy**. Write down its name. That name is your **agent ID**.
+3. On your laptop, `docker ps` lists containers such as `executor-core` and `beacon-executor`.
+
+No card, or not **Healthy**? Stop. Ask your facilitator. The lab cannot work without it.
 
 ## The steps
 
@@ -65,6 +89,33 @@ chmod +x *.sh initdb/*.sh
 | `daily_orders now has 1000 rows` | Yes |
 
 Ignore the line `Next: ./vault-setup.sh`. A `lab-vault` container also starts. You do not use it.
+
+#### What `./up.sh` sets up
+
+You do not install Postgres yourself. The script does everything.
+
+| What | Detail |
+|---|---|
+| Docker images | `postgres:16` and `hashicorp/vault:1.17`. The first run downloads them. Allow a few minutes |
+| Container `lab-postgres` | Postgres, port 5432, database `labdb` |
+| Two database users | `lab_admin` (full rights, used by the load script) and `lab_reader` (read only, used by Beacon) |
+| Passwords | Random. Saved in `lab/.lab-state` on your laptop. The file is not in git |
+| Sample tables | `customers`, `products`, `orders`. Not used for the anomaly |
+| Container `lab-vault` | For the Vault lab. You do not use it |
+
+`./load-orders.sh small` then makes the table `daily_orders` with 1,000 rows. `./load-orders.sh big` makes it 10,000 rows.
+
+**Lost the password?** In `lab/`: `grep LAB_READER_PASSWORD .lab-state`
+
+**Look inside Postgres.** In `lab/`, replace `<password>` with the Postgres password:
+
+```bash
+docker exec -e PGPASSWORD=<password> lab-postgres psql -h 127.0.0.1 -U lab_reader -d labdb -c "select count(*) from daily_orders"
+```
+
+It prints the row count: 1000 now, 10000 after Step 7.
+
+**Reset everything:** `./down.sh`, then `./up.sh <id>`. This makes a new password. Update the secret in Step 3.
 
 ### 2. Install the PostgreSQL connector on your executor
 
