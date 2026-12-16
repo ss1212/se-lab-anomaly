@@ -19,6 +19,7 @@ esac
 
 docker exec -i -e PGPASSWORD="$(state_value LAB_ADMIN_PASSWORD)" lab-postgres \
   psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U lab_admin -d labdb -q <<SQL
+SET client_min_messages = warning;
 CREATE TABLE IF NOT EXISTS daily_orders (
   id          integer PRIMARY KEY,
   customer_id integer NOT NULL,

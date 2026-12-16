@@ -284,6 +284,7 @@ In the events table, choose **Confirm Anomaly** or **False Positive**.
 | Run fails to connect to Postgres | Postgres is not up, or the host is wrong. Use `host.docker.internal:5432`. Run `./up.sh <id>` again |
 | Run fails: `password authentication failed` | The secret holds the wrong password. This also happens after `./down.sh` and `./up.sh`, which make a new password. Open **Secrets**, edit `LAB_PG_PASSWORD`, paste the password from `./up.sh` |
 | Run stays queued, or the log shows `pod=beacon-actions`, or **Succeeded** with no table | Executor ID is `default`. Edit the source. In **Advanced**, set **Executor ID** to your agent ID. Run again |
+| **Create secret** says it already exists, or fails with `409` | You deleted a secret with this name a moment ago. Wait a minute. Try again |
 | `seed_baseline.py` says "Row count skipped" and "Nothing to load" | You ran it before. The history stays. Go to Step 7 |
 | `seed_baseline.py`: `The token was refused` | Make a new access token with an admin account |
 | `verify.py`: "No dataset matches" | Run Step 5 first. Search the Catalog for `daily_orders`. Use the name `labdb.public.daily_orders` |

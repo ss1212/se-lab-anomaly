@@ -240,6 +240,7 @@ In the events table, choose **Confirm Anomaly** or **False Positive**.
 | A validation or `Invalid recipe` error | The spaces are wrong. Compare with the table in Step 4 |
 | Run **Succeeded** but no table, or the log shows `pod=beacon-actions` | **Executor ID** is `default`. Edit the source. Set it to your agent ID |
 | `password authentication failed` | The secret has the wrong password. It changes after `./down.sh` and `./up.sh`. Edit `LAB_PG_PASSWORD` |
+| **Create secret** says it already exists, or fails with `409` | You deleted a secret with this name a moment ago. Wait a minute. Try again |
 | `seed_baseline.py`: "Row count skipped" | You ran it before. The history stays. Go to Step 7 |
 | `The token was refused` | Make a new access token with an admin account |
 | `verify.py` shows `FAIL` on the anomaly line | Do Steps 7 and 8 in that order. Wait one minute. Run it again |
