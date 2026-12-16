@@ -18,6 +18,8 @@ Profiling reads the row count by itself. You do not count rows. No Java, no Spar
 
 ## Before you start
 
+**Postgres runs in Docker. Do not install Postgres on your laptop.** The script `lab/up.sh` pulls the image, starts the container and creates the database and users (Step 1).
+
 | You need | Check |
 |---|---|
 | Tenant URL and student id from your handout | |

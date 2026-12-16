@@ -24,6 +24,8 @@ The full guide has every screen, every check and a longer troubleshooting table.
 
 ## What you need
 
+**Postgres runs in Docker. Do not install Postgres on your laptop.** The script `lab/up.sh` pulls the image, starts the container and creates the database and users (Step 1).
+
 | You need | Check |
 |---|---|
 | Tenant URL and student id from your handout | |
