@@ -1,14 +1,88 @@
 # Lab: Catch a 10x bigger table with anomaly detection (Postgres)
 
-You watch one table in a Postgres database on your laptop. Beacon learns what "normal" looks like.
-Then you load 10 times more rows. Beacon flags it.
+## What you demo
 
+Beacon watches how big a table is, every day. It learns the normal size.
+When the table suddenly gets 10 times bigger, Beacon opens an **anomaly**.
+
+In this lab you prove it:
+
+- A Postgres table on your laptop starts with **1,000 rows**.
+- Your **remote executor** profiles the table. Profiling reads the row count and sends it to Beacon. You do not count rows.
+- You load **30 days of history** around 1,000 rows. Beacon learns a normal band of about 900 to 1,100.
+- You load **10,000 rows** and run again. 10,000 is far outside the band, so Beacon flags it.
+
+## How it works end to end
+
+### The pieces
+
+```mermaid
+flowchart LR
+  subgraph L["YOUR LAPTOP (Docker)"]
+    P["lab-postgres<br/>table daily_orders<br/>1,000 rows, then 10,000"]
+    X["Remote executor<br/>profiles the table<br/>reads the row count"]
+    S["seed_baseline.py<br/>adds 30 days of history"]
+    V["verify.py<br/>checks the result"]
+    X -->|"reads as lab_reader"| P
+  end
+  subgraph B["YOUR TENANT (BMC)"]
+    D["Beacon Data Sources<br/>secret and data source"]
+    A["Anomaly detection<br/>one reading per day<br/>learns the normal band"]
+    Q["Catalog, Quality tab<br/>events and chart"]
+  end
+  X <-->|"HTTPS, outbound only<br/>polls for tasks, sends the row count"| D
+  D --> A
+  S -->|"HTTPS and your access token"| A
+  V -->|"HTTPS and your access token"| A
+  A --> Q
 ```
- small table                                   big table
-  1,000 rows                                    10,000 rows
-     |                                              |
-  ingest -> baseline -> swap rows -> ingest -> ANOMALY
+
+### Step by step
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor S as You
+  participant P as Postgres (laptop)
+  participant E as Executor (laptop)
+  participant B as Beacon (BMC)
+  participant A as Anomaly detection (BMC)
+  S->>P: Load 1,000 rows
+  S->>B: Save the password as a secret, create the data source with profiling on
+  S->>B: Run the data source
+  E->>B: Poll for tasks (outbound HTTPS)
+  B-->>E: Task, with the secret placeholder
+  E->>P: Connect as lab_reader, profile the table
+  P-->>E: Row count 1,000
+  E->>B: Send the profile
+  B->>A: Reading for today: 1,000. Status LEARNING (needs 7 days)
+  S->>A: Run seed_baseline.py. 30 days of history around 1,000
+  A-->>S: Status MATURE. Normal band about 900 to 1,100
+  S->>P: Load 10,000 rows
+  S->>B: Run the data source again
+  E->>P: Profile the table
+  P-->>E: Row count 10,000
+  E->>B: Send the profile
+  B->>A: Reading for today: 10,000
+  A-->>S: 10,000 is far above the band. Anomaly OPEN, event recorded
+  S->>A: Run verify.py, or open the Quality tab
 ```
+
+### Who does what
+
+| Part | Job |
+|---|---|
+| `load-orders.sh` | Makes the table `daily_orders` with 1,000 or 10,000 rows |
+| Remote executor | Connects to Postgres, profiles the table, sends the row count to Beacon. Only the executor can reach your laptop |
+| Beacon secret `LAB_PG_PASSWORD` | Holds the database password. Beacon keeps this value. This lab has no vault |
+| Anomaly detection | Keeps one reading per day. After 7 days it computes a normal band. A reading outside the band opens an anomaly |
+| `seed_baseline.py` | Fills in 30 days of fake history, because you cannot wait 7 real days |
+| `verify.py` | Prints four PASS lines when everything worked |
+
+### What proves it works
+
+- `verify.py` prints four `PASS` lines.
+- The Quality tab shows an **OPEN** event: expected about 900 to 1,100, actual 10,000.
 
 Profiling reads the row count by itself. You do not count rows. No Java, no Spark.
 
