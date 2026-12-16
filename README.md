@@ -94,6 +94,18 @@ chmod +x *.sh initdb/*.sh
 
 Ignore the line `Next: ./vault-setup.sh`. A `lab-vault` container also starts. You do not use it.
 
+#### Which user and password
+
+There is no default password. `./up.sh` makes a random one for you.
+
+| Item | Value |
+|---|---|
+| Host and port | `host.docker.internal:5432` in Beacon (the executor uses this). `localhost:5432` from your laptop |
+| Database | `labdb` |
+| User for this lab | `lab_reader` (read only). Beacon uses this one |
+| Password | Printed by `./up.sh`. Copy it. Lost it? In `lab/`: `grep LAB_READER_PASSWORD .lab-state` |
+| `lab_admin` | Only for `load-orders.sh`. You never type its password |
+
 #### What `./up.sh` sets up
 
 You do not install Postgres yourself. The script does everything.
