@@ -28,8 +28,16 @@ Profiling reads the row count by itself. You do not count rows. No Java, no Spar
 | The lab kit folder, with `lab/` and `anomaly-demo/` | |
 | An admin access token. Make it now, and copy it. It shows once | Beacon, **Settings**, **Access Tokens**, **Generate new token** |
 
-**Windows:** run every command in the Ubuntu (WSL) terminal. Keep the kit in your Ubuntu home folder (`~`).
-Set-up steps are in `02b-student-guide-vault-postgres.md`, section "What you need on your laptop".
+### Windows only: set up WSL once
+
+Run every command in this guide in the **Ubuntu (WSL)** terminal. Do not use PowerShell, cmd or Git Bash.
+Skip this part if `wsl -l -v` already shows Ubuntu, version 2, and `docker version` works in Ubuntu.
+
+1. Open PowerShell as administrator. Run `wsl --install -d Ubuntu`. Restart when asked. Open **Ubuntu** from the Start menu. Make a user name and password.
+2. Install Docker Desktop. Open **Settings > Resources > WSL integration**. Turn on **Ubuntu**. Click **Apply & restart**.
+3. In the Ubuntu terminal, run `docker version`. It must print a Client and a Server section.
+4. Keep this kit in your Ubuntu home folder (`~`). Do not run it from `/mnt/c/...`. That drive is slow and breaks file permissions.
+   Your Windows downloads are under `/mnt/c/Users/<your Windows name>/Downloads`. Copy the kit zip to `~` and unzip it there.
 
 Keep tokens and passwords private. Do not paste them in chat.
 
@@ -237,7 +245,7 @@ In the events table, choose **Confirm Anomaly** or **False Positive**.
 | Chart shows nothing red | The mark is faint. Look at the events table |
 | `./up.sh` says port 5432 or 8200 is in use | Another program uses it. Stop it, or run `./down.sh` first if it is an old lab container |
 | `./up.sh`: "this folder is set up for '...'" | You used a different student id before. Run `./down.sh`, then `./up.sh <id>` |
-| `docker: command not found` in Ubuntu | Docker Desktop WSL integration is off. See `02b-student-guide-vault-postgres.md`, "What you need on your laptop" |
+| `docker: command not found` in Ubuntu | Docker Desktop WSL integration is off. Do step 2 of "Windows only" at the top |
 
 ## Clean up
 
