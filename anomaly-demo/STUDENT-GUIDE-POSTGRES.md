@@ -75,6 +75,8 @@ No card, or not **Healthy**? Stop. Ask your facilitator. The lab cannot work wit
 
 `./up.sh` also starts a second container, `lab-vault`. You do not use it in this lab. Ignore it.
 
+**Do the steps in order. Step 1 comes first.** Nothing works until `./up.sh` has finished. Steps 3 and 4 need the password and the running database from Step 1.
+
 ## Step 1. Start Postgres and load the small table
 
 ```bash
@@ -144,6 +146,8 @@ A new executor has no connectors. Skip this step if the **Connectors** table alr
 
 ## Step 3. Save the database password as a secret
 
+You need the password that `./up.sh` printed in Step 1. If you did not run `./up.sh` yet, go back to Step 1.
+
 Beacon does not accept a plain password in a recipe. You save it once and use its name.
 
 1. Beacon, **Data Sources**, **Secrets** tab, **Create secret**.
@@ -154,6 +158,8 @@ Beacon does not accept a plain password in a recipe. You save it once and use it
 Do not use **Register secret**. That one is for a vault, and this lab has none.
 
 ## Step 4. Add the data source
+
+Postgres must be running (Step 1). Check it: `docker ps --filter name=lab-postgres`. The status must say `healthy`.
 
 1. Beacon, **Data Sources**, **Sources** tab, **Create source**.
 2. **Choose Data Source**: click **Postgres**.

@@ -72,6 +72,8 @@ No card, or not **Healthy**? Stop. Ask your facilitator. The lab cannot work wit
 
 ## The steps
 
+**Do the steps in order. Step 1 comes first.** Nothing works until `./up.sh` has finished. Steps 3 and 4 need the password and the running database from Step 1.
+
 Replace `<id>` with your student id, like `s07`.
 
 ### 1. Start Postgres and load 1,000 rows
@@ -127,11 +129,15 @@ Wait until **State** says **Installed**. This takes several minutes. Skip this s
 
 ### 3. Save the password as a secret
 
+You need the password that `./up.sh` printed in Step 1. If you did not run `./up.sh` yet, go back to Step 1.
+
 Beacon, **Data Sources**, **Secrets** tab, **Create secret**.
 **Name**: `LAB_PG_PASSWORD`. **Value**: the Postgres password from Step 1. Click **Create**.
 Do not use **Register secret**. That one is for a vault.
 
 ### 4. Add the data source
+
+Postgres must be running (Step 1). Check it: `docker ps --filter name=lab-postgres`. The status must say `healthy`.
 
 Beacon, **Data Sources**, **Sources** tab, **Create source**, **Postgres**, **YAML**.
 Delete everything in the box. Paste this:
